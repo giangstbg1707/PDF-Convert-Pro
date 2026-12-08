@@ -39,7 +39,7 @@ class ConverterTests(unittest.TestCase):
             ws=w['Form_goc'];self.assertEqual(w.active.title,'Form_goc')
             self.assertEqual(ws.max_column,33)
             self.assertEqual(ws.page_setup.orientation,'landscape')
-            self.assertEqual(ws.page_setup.paperSize,ws.PAPERSIZE_A4)
+            self.assertEqual(str(ws.page_setup.paperSize),str(ws.PAPERSIZE_A4))
             hr=next(row for row in range(1,ws.max_row+1) if ws.cell(row,1).value=='STT')
             for j,label in HEADERS.items():self.assertEqual(ws.cell(hr,j).value,label)
             self.assertEqual(ws.cell(hr,4).value,DAY_HEADING)
