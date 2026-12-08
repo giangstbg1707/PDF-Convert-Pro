@@ -23,6 +23,9 @@ def main():
     result = json.loads(smoke.read_text(encoding='utf-8'))
     if result.get('ok') is not True or result.get('rows') != 5:
         raise SystemExit('EXE conversion smoke did not pass')
+    gui=json.loads((ROOT/'_build_smoke'/'gui-result.json').read_text(encoding='utf-8'))
+    if gui.get('ok') is not True or gui.get('layout_checked') is not True or gui.get('gui_conversion_checked') is not True or gui.get('rows')!=5 or gui.get('version')!='1.0.0-rc2':
+        raise SystemExit('Interactive GUI conversion/layout smoke did not pass')
     if not package.is_file():
         raise SystemExit('Missing portable ZIP')
     with zipfile.ZipFile(package) as z:
@@ -44,14 +47,14 @@ def main():
     evidence = ROOT/'ci-evidence'
     evidence.mkdir(exist_ok=True)
     digest = sha256(package)
-    manifest = {'version': '1.0.0-rc1', 'state':'TECHNICAL_RC_ONLY',
+    manifest = {'version': '1.0.0-rc2', 'state':'TECHNICAL_RC_ONLY',
                 'repository':os.getenv('GITHUB_REPOSITORY'), 'commit':os.getenv('GITHUB_SHA'),
                 'run_id':os.getenv('GITHUB_RUN_ID'), 'run_attempt':os.getenv('GITHUB_RUN_ATTEMPT'),
                 'runner_os':platform.platform(), 'python':sys.version.split()[0],
                 'utc':datetime.now(timezone.utc).isoformat(),
                 'package':package.name, 'sha256':digest, 'bytes':package.stat().st_size,
                 'zip_crc_ok':True, 'exe_conversion_smoke':result,
-                'windows_gui_smoke':'PASS (CI step)', 'signed':False,
+                'windows_gui_smoke':gui, 'signed':False,
                 'production_approved':False, 'test_inputs':'synthetic only'}
     (evidence/'release_manifest.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False)+'\n',encoding='utf-8')
     (evidence/'SHA256SUMS.txt').write_text(f'{digest}  {package.name}\n',encoding='ascii')

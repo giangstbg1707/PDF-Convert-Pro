@@ -82,6 +82,14 @@ class ConverterTests(unittest.TestCase):
     def test_unwritable_destination(self):
         p,_=self.file();bad=self.root/'not-a-folder';bad.write_text('sentinel');r=run_batch([p],bad)[0]
         self.assertEqual(r['status'],'KHÔNG XUẤT');self.assertEqual(bad.read_text(),'sentinel')
+    def test_batch_progress_and_duration(self):
+        p,_=self.file();events=[]
+        res=run_batch([p],self.root/'out',notify=lambda k,v:events.append((k,v)))
+        kinds=[k for k,v in events]
+        self.assertEqual(kinds[0],'start');self.assertEqual(kinds[-1],'result')
+        self.assertLess(kinds.index('page'),kinds.index('stage'))
+        self.assertEqual(res[0]['status'],'CẦN ĐỐI SOÁT')
+        self.assertGreaterEqual(res[0]['duration_seconds'],0)
     def test_cancel_between_files(self):
         p,_=self.file();res=run_batch([p],self.root/'out',cancel=lambda:True);self.assertEqual(res,[])
     @unittest.skipUnless(os.environ.get('PDFCONVERT_STRESS')=='1','Set PDFCONVERT_STRESS=1 for full 1000-row test')

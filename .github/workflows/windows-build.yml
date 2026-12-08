@@ -88,14 +88,22 @@ jobs:
           set "BUILD_STATUS=%ERRORLEVEL%"
           type ci-evidence\windows-build.log
           exit /b %BUILD_STATUS%
-      - name: Validate packaged desktop GUI startup
+      - name: Validate packaged GUI controls and actual conversion at high scaling
         shell: pwsh
         run: |
-          $env:PDFCONVERT_GUI_SMOKE = '1'
-          $p = Start-Process -FilePath (Join-Path $PWD 'dist\PDFConvertPro\PDFConvertPro.exe') -PassThru
-          if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'GUI smoke timed out' }
-          if ($p.ExitCode -ne 0) { throw "GUI smoke failed: $($p.ExitCode)" }
-          'Packaged GUI initialized and exited.' | Set-Content ci-evidence/gui-smoke.txt
+          $exe = Join-Path $PWD 'dist\PDFConvertPro\PDFConvertPro.exe'
+          $src = Join-Path $PWD '_build_smoke\test.pdf'
+          $out = Join-Path $PWD '_build_smoke\gui-out'
+          $proof = Join-Path $PWD '_build_smoke\gui-result.json'
+          if (Test-Path $proof) { Remove-Item $proof }
+          $guiArgs = @('--gui-smoke', ('"{0}"' -f $src), ('"{0}"' -f $out), ('"{0}"' -f $proof))
+          $p = Start-Process -FilePath $exe -ArgumentList $guiArgs -PassThru
+          if (-not $p.WaitForExit(65000)) { $p.Kill(); throw 'GUI conversion smoke timed out' }
+          if (-not (Test-Path $proof)) { throw 'GUI smoke report missing' }
+          Copy-Item $proof ci-evidence/gui-result.json
+          Get-Content $proof
+          $report = Get-Content $proof -Raw | ConvertFrom-Json
+          if ($p.ExitCode -ne 0 -or -not $report.ok -or -not $report.layout_checked -or -not $report.gui_conversion_checked -or $report.rows -ne 5) { throw "GUI smoke failed: $($p.ExitCode)" }
       - name: Record dependencies and verify portable archive
         shell: pwsh
         run: |

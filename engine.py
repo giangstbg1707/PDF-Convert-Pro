@@ -9,7 +9,7 @@ import bisect, hashlib, re, unicodedata
 import fitz
 import pdfplumber
 
-VERSION = '1.0.0-rc1'
+VERSION = '1.0.0-rc2'
 MAX_BYTES = 100 * 1024 * 1024
 MAX_PAGES = 500
 MAX_ROWS = 20000

@@ -1,10 +1,10 @@
-# PDF Convert Pro v1.0.0-RC1
+# PDF Convert Pro v1.0.0-RC2
 
 ## Cách sử dụng bản Windows portable
 1. Tải artifact PDFConvertPro-Windows-x64 từ GitHub Actions khi cả hai job đều thành công.
 2. Giải nén artifact, kiểm tra SHA-256 của PDFConvertPro_Windows_x64.zip theo SHA256SUMS.txt, sau đó giải nén ZIP này.
 3. Giữ nguyên thư mục PDFConvertPro cùng toàn bộ thư mục _internal; chạy PDFConvertPro.exe. Không cần Python hoặc mạng.
-4. Chọn một hoặc nhiều PDF đúng biểu mẫu Phiếu công khai dịch vụ khám, chữa bệnh nội trú, chọn thư mục lưu Excel rồi nhấn Chuyển đổi sang Excel.
+4. Chọn một hoặc nhiều PDF đúng biểu mẫu Phiếu công khai dịch vụ khám, chữa bệnh nội trú, chọn thư mục lưu Excel rồi nhấn **Chuyển đổi Excel** ngay cạnh nút Chọn PDF. Trạng thái Chờ xử lý nghĩa là chưa bấm chuyển đổi. Trạng thái đọc PDF / xuất Excel và thời gian sẽ hiện phía trên bảng.
 5. Kiểm tra trạng thái, xem chi tiết, mở Excel hoặc dùng Xem nguồn và nhấp đúp vào ô để đối chiếu PDF.
 
 ## Kết quả
