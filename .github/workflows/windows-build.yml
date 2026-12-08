@@ -1,0 +1,127 @@
+name: PDF Convert Pro - Release Candidate CI
+
+on:
+  push:
+    branches: [main, 'feature/**']
+    paths-ignore: ['**/*.md']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pdfconvert-ci-${{{ github.workflow }}-${{{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUTF8: '1'
+  PDFCONVERT_STRESS: '1'
+
+jobs:
+  regression-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Check source-only CI inputs
+        run: python tools/repo_guard.py
+      - name: Install dependencies and record versions
+        run: |
+          mkdir -p ci-evidence
+          python -m pip install --disable-pip-version-check -r requirements.txt
+          python -m pip check
+          python -m pip freeze > ci-evidence/linux-dependencies.txt
+      - name: Full regression including 1000-row stress test
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m compileall -q engine.py exporter.py runner.py main.py tests tools
+          python tests/test_suite.py 2>&1 | tee ci-evidence/linux-tests.log
+      - name: Preserve Linux verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PDFConvertPro-Linux-CI-Evidence
+          path: ci-evidence/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  windows-x64:
+    needs: regression-linux
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          architecture: x64
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-build.txt
+      - name: Check source and prepare isolated x64 environment
+        shell: pwsh
+        run: |
+          python tools/repo_guard.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -c "import sys, tkinter; assert sys.maxsize > 2**32"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m venv .venv
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force ci-evidence | Out-Null
+      - name: Full Windows regression, EXE build, conversion smoke and ZIP
+        shell: cmd
+        run: |
+          call BUILD_EXE.bat > ci-evidence\windows-build.log 2>&1
+          set "BUILD_STATUS=%ERRORLEVEL%"
+          type ci-evidence\windows-build.log
+          exit /b %BUILD_STATUS%
+      - name: Validate packaged desktop GUI startup
+        shell: pwsh
+        run: |
+          $env:PDFCONVERT_GUI_SMOKE = '1'
+          $p = Start-Process -FilePath (Join-Path $PWD 'dist\PDFConvertPro\PDFConvertPro.exe') -PassThru
+          if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'GUI smoke timed out' }
+          if ($p.ExitCode -ne 0) { throw "GUI smoke failed: $($p.ExitCode)" }
+          'Packaged GUI initialized and exited.' | Set-Content ci-evidence/gui-smoke.txt
+      - name: Record dependencies and verify portable archive
+        shell: pwsh
+        run: |
+          .\.venv\Scripts\python.exe -m pip check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\.venv\Scripts\python.exe -m pip freeze | Set-Content ci-evidence/windows-dependencies.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item _build_smoke/result.json ci-evidence/exe-smoke.json
+          .\.venv\Scripts\python.exe tools/release_evidence.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "## Windows x64 technical release candidate`n`nCommit: $env:GITHUB_SHA`n`nRegression, EXE conversion, GUI smoke and ZIP integrity passed. Not a clinical/financial certification." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+      - name: Upload verified Windows portable candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: PDFConvertPro-Windows-x64
+          path: |
+            PDFConvertPro_Windows_x64.zip
+            ci-evidence/SHA256SUMS.txt
+            ci-evidence/release_manifest.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Preserve diagnostics even when build fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PDFConvertPro-Windows-CI-Evidence
+          path: ci-evidence/
+          if-no-files-found: ignore
+          retention-days: 14

@@ -1,5 +1,8 @@
 # PDF Convert Pro
 
-Local-first, offline Windows PDF-to-Excel converter for a fixed inpatient service statement template. Release candidate v1.0.0-rc1. Source and synthetic fixtures only. Never commit patient documents, financial spreadsheets, identifiers or credentials.
+Offline desktop converter for the fixed inpatient service disclosure PDF template. Version 1.0.0-rc1. Source-only repository; never commit real patient documents, financial exports, identifiers, credentials or reports derived from real medical records.
 
-The portable executable is accepted only after the GitHub Actions regression, build and executable smoke tests pass. This is not a certified clinical or financial system.
+## Build
+GitHub Actions runs regression tests on Linux and Windows x64, including a synthetic 1000-row test, then builds a portable executable with PyInstaller, verifies conversion and GUI initialization, and checks the ZIP plus SHA-256. Download the Windows artifact only from a successful Actions run. No Python is needed on the target Windows machine.
+
+The result is a technical release candidate, not a clinical or financial certification. Use the spreadsheet's evidence and review flags to check source data. No AI, API key or network is needed for conversion. See README_VI.md and THIRD_PARTY.md.

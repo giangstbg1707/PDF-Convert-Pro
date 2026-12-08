@@ -1,0 +1,12 @@
+# Tested dependency versions; install only in the local virtual environment.
+PyMuPDF==1.26.7
+pdfplumber==0.11.9
+pdfminer.six==20251230
+pypdfium2==5.8.0
+Pillow==12.3.0
+openpyxl==3.1.5
+cryptography==46.0.4
+cffi==2.0.0
+charset-normalizer==3.4.7
+et-xmlfile==2.0.0
+pycparser==3.0
