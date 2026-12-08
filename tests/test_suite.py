@@ -27,9 +27,33 @@ class ConverterTests(unittest.TestCase):
         dest=self.root/'out.xlsx';s=write_book(r,dest);self.assertEqual(s['rows'],14)
         w=load_workbook(dest,data_only=True)
         try:
-            self.assertEqual(w.sheetnames,['Bao_cao','Du_lieu','Doi_soat','Nguon'])
+            self.assertEqual(w.sheetnames,['Form_goc','Bao_cao','Du_lieu','Doi_soat','Nguon'])
             self.assertEqual(w['Du_lieu']['G5'].value,.00019);self.assertEqual(w['Du_lieu']['G6'].value,0);self.assertIsNone(w['Du_lieu']['H6'].value)
             self.assertEqual(w['Doi_soat']['K5'].value,'Khớp');self.assertEqual(w['Doi_soat']['P6'].value,'Thiếu dữ liệu')
+        finally:w.close()
+    def test_original_form_layout_and_value_parity(self):
+        from form_export import raw_value,HEADERS,DAY_HEADING
+        p,_=self.file(wrap=True);r=parse_pdf(p);target=self.root/'form.xlsx';write_book(r,target)
+        w=load_workbook(target,data_only=False)
+        try:
+            ws=w['Form_goc'];self.assertEqual(w.active.title,'Form_goc')
+            self.assertEqual(ws.max_column,33)
+            self.assertEqual(ws.page_setup.orientation,'landscape')
+            self.assertEqual(ws.page_setup.paperSize,ws.PAPERSIZE_A4)
+            hr=next(row for row in range(1,ws.max_row+1) if ws.cell(row,1).value=='STT')
+            for j,label in HEADERS.items():self.assertEqual(ws.cell(hr,j).value,label)
+            self.assertEqual(ws.cell(hr,4).value,DAY_HEADING)
+            self.assertEqual(str(ws.cell(hr+1,4).value),'01.01')
+            self.assertIsNone(ws.cell(hr+1,28).value)
+            self.assertIn(f'D{hr}:AB{hr}',[str(a) for a in ws.merged_cells.ranges])
+            self.assertIn(f'A{hr+2}:AG{hr+2}',[str(a) for a in ws.merged_cells.ranges])
+            rows=[tuple(c.value for c in row) for row in ws.iter_rows(max_col=33) if isinstance(row[0].value,int)]
+            self.assertEqual(rows,[tuple(raw_value(k,c) for k,c in enumerate(x.cells)) for x in r.rows])
+            self.assertEqual(rows[0][3],.00019);self.assertEqual(rows[1][3],0);self.assertIsNone(rows[1][4])
+            self.assertTrue(any('DEMO-001' in str(c.value) for row in ws.iter_rows(max_col=33) for c in row if c.value))
+            self.assertTrue(any(str(c.value).startswith('Ghi chú:') for row in ws.iter_rows(max_col=33) for c in row if c.value))
+            self.assertFalse(any(c.data_type=='f' for row in ws.iter_rows(max_col=33) for c in row))
+            self.assertEqual(w['Nguon']['K4'].value,'Ô Form gốc')
         finally:w.close()
     def test_wrapped_text_and_decimal(self):
         p,_=self.file(wrap=True);r=parse_pdf(p);c=r.rows[0].cells[3]
@@ -61,7 +85,7 @@ class ConverterTests(unittest.TestCase):
     def test_formula_injection_stays_text(self):
         p,_=self.file(defect='formula_injection');r=parse_pdf(p);target=self.root/'x.xlsx';write_book(r,target)
         w=load_workbook(target,data_only=False)
-        try:self.assertEqual(w['Du_lieu']['E5'].value,'=1+1');self.assertEqual(w['Du_lieu']['E5'].data_type,'s')
+        try:self.assertEqual(w['Du_lieu']['E5'].value,'=1+1');self.assertEqual(w['Du_lieu']['E5'].data_type,'s');self.assertTrue(any(c.value=='=1+1' and c.data_type=='s' for row in w['Form_goc'].iter_rows() for c in row))
         finally:w.close()
     def test_no_guess_on_blank_and_zero(self):
         p,_=self.file();r=parse_pdf(p);row=r.rows[1]

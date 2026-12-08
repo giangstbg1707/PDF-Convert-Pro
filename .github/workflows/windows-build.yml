@@ -44,7 +44,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          python -m compileall -q engine.py exporter.py runner.py main.py tests tools
+          python -m compileall -q engine.py exporter.py form_export.py runner.py main.py tests tools
           python tests/test_suite.py 2>&1 | tee ci-evidence/linux-tests.log
       - name: Preserve Linux verification evidence
         if: always()

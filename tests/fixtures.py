@@ -28,7 +28,11 @@ def make_pdf(path, *, blocks=(7,), rows_per_block=5, per_page=40, defect=None, w
                 for a,z in zip(B,B[1:]):shape.draw_line((a,y),(z,y));shape.draw_line((a,y+h),(z,y+h))
             y=94 if first==0 else 10
             if first==0:
-                txt(20,20,'PHIẾU CÔNG KHAI DỊCH VỤ',10);txt(20,40,'KHÁM, CHỮA BỆNH NỘI TRÚ',10)
+                txt(435,18,'PHIẾU CÔNG KHAI DỊCH VỤ',10);txt(435,31,'KHÁM, CHỮA BỆNH NỘI TRÚ',10)
+                txt(17,18,'Bộ Y tế (Sở Y tế): GIẢ LẬP',8);txt(17,31,'BV: BỆNH VIỆN GIẢ LẬP',8);txt(17,44,'Khoa: KHOA GIẢ LẬP',8)
+                txt(17,58,'Họ tên người bệnh: NGƯỜI BỆNH GIẢ LẬP',8);txt(314,58,'Mã bệnh nhân: DEMO-001',8)
+                txt(17,70,'Ngày sinh: 01/01/2000',8);txt(164,70,'Giới tính: Nam',8);txt(280,70,'Số giường: DEMO',8);txt(485,70,'Ngày vào viện: 01/01/2024',8)
+                txt(17,82,'Chẩn đoán: Dữ liệu giả lập',8)
                 # Header follows the same source-paint ordering as the real form.
                 lines(y,18);txt(B[0]+2,y+8,'STT');txt(B[1]+2,y+8,'Tên dịch vụ');txt(B[2]+2,y+8,'Đơn vị');txt(B[10]+2,y+6,'Số lượng (theo ngày/tháng)')
                 for k,s in zip(range(28,33),['Đơn Giá','Thành Tiền','Bảo Hiểm','Bệnh Nhân','Ghi chú']):txt(B[k]+1,y+8,s,4)

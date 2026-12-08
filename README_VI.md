@@ -1,4 +1,4 @@
-# PDF Convert Pro v1.0.0-RC2
+# PDF Convert Pro v1.0.0-RC3
 
 ## Cách sử dụng bản Windows portable
 1. Tải artifact PDFConvertPro-Windows-x64 từ GitHub Actions khi cả hai job đều thành công.
@@ -18,3 +18,6 @@ Chuyển đổi hoàn toàn tại máy; không có truyền dữ liệu, API hay
 
 ## Build từ mã nguồn
 Windows: Python 3.13 x64 cùng Tcl/Tk; SETUP.bat, RUN.bat, TEST.bat, BUILD_EXE.bat. Đặt PDFCONVERT_STRESS=1 để chạy kiểm thử 1.000 dòng. GitHub Actions tự chạy toàn bộ quy trình khi mã nguồn thay đổi.
+
+## Form gốc
+Excel mở tại sheet Form_goc: giữ đúng 33 cột (25 cột ngày, kể cả ô trống), nhóm dịch vụ, ô gộp, đường kẻ, chữ đầu/cuối phiếu và bố cục A4 ngang. Các số là ô Excel, không phải hình ảnh. Các sheet Bao_cao, Du_lieu, Doi_soat, Nguon là bản đối chiếu tại thời điểm chuyển đổi, không đồng bộ khi người dùng sửa Form_goc. File xuất có thông tin hành chính nhạy cảm, chỉ lưu tại máy, không đưa lên GitHub. Không sao chép ảnh, chữ ký viết tay hoặc cam kết ngắt trang giống từng pixel PDF.

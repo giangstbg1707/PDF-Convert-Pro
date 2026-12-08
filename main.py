@@ -61,10 +61,11 @@ def gui(smoke=None):
     ttk.Label(settings,text='Ngưỡng đối soát (đ)').grid(row=1,column=0,sticky='w',pady=7);tol=ttk.Entry(settings,textvariable=tolerance,width=12);tol.grid(row=1,column=1,sticky='w',pady=7)
     ttk.Label(settings,text='Không sửa số liệu nguồn.',style='Sub.TLabel').grid(row=1,column=2,sticky='e')
     actions=ttk.Frame(outer);actions.pack(fill='x',pady=(2,5))
-    clear_btn=ttk.Button(actions,text='Xóa danh sách',command=clear);clear_btn.pack(side='left')
-    ttk.Label(actions,textvariable=count,style='Sub.TLabel').pack(side='left',padx=8)
+    for j in range(4):actions.columnconfigure(j,weight=1,uniform='action')
+    clear_btn=ttk.Button(actions,text='Xóa danh sách',command=clear);clear_btn.grid(row=0,column=0,sticky='ew',padx=(0,3))
     statusline=ttk.Frame(outer);statusline.pack(fill='x')
     ttk.Label(statusline,textvariable=elapsed,style='Sub.TLabel').pack(side='right',padx=(8,0))
+    ttk.Label(statusline,textvariable=count,style='Sub.TLabel').pack(side='right',padx=(8,0))
     ttk.Label(statusline,textvariable=status,style='Sub.TLabel').pack(side='left',fill='x',expand=True)
     bar=ttk.Progressbar(outer,variable=progress_var,maximum=100);bar.pack(fill='x',pady=(3,5))
     # The only expanding widget is packed LAST, so it shrinks before controls.
@@ -149,9 +150,9 @@ def gui(smoke=None):
     def request_stop():
         cancel.set();stop.configure(state='disabled')
     stop=ttk.Button(controls,text='Dừng sau tệp này',command=request_stop,state='disabled');stop.pack(side='left')
-    detail_btn=ttk.Button(actions,text='Chi tiết',command=show_details);detail_btn.pack(side='right')
-    preview_btn=ttk.Button(actions,text='Xem nguồn',command=preview);preview_btn.pack(side='right',padx=6)
-    open_btn=ttk.Button(actions,text='Mở Excel',command=open_result);open_btn.pack(side='right')
+    detail_btn=ttk.Button(actions,text='Chi tiết',command=show_details);detail_btn.grid(row=0,column=1,sticky='ew',padx=3)
+    preview_btn=ttk.Button(actions,text='Xem nguồn',command=preview);preview_btn.grid(row=0,column=2,sticky='ew',padx=3)
+    open_btn=ttk.Button(actions,text='Mở Excel',command=open_result);open_btn.grid(row=0,column=3,sticky='ew',padx=(3,0))
     def drain():
         nonlocal busy,active_since,worker_error
         try:
@@ -216,7 +217,7 @@ def gui(smoke=None):
                 from openpyxl import load_workbook
                 w=load_workbook(r['output'],read_only=True,data_only=True)
                 try:
-                    if r['stats']['rows']!=5 or r['stats']['dates']!=7 or w['Du_lieu']['G5'].value!=.00019:raise RuntimeError('Unexpected GUI workbook values')
+                    if r['stats']['rows']!=5 or r['stats']['dates']!=7 or w['Du_lieu']['G5'].value!=.00019 or w.active.title!='Form_goc' or w['Form_goc'].max_column!=33:raise RuntimeError('Unexpected GUI workbook values')
                 finally:w.close()
                 root.update_idletasks();check_visible(convert)
                 if convert.instate(['disabled']):raise RuntimeError('Convert action remained disabled')
