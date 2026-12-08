@@ -4,13 +4,13 @@ from bisect import bisect_right
 from hashlib import sha256
 from itertools import groupby
 from math import ceil
-from unicodedata import normalize
+from unicodedata import normalize, combining
 import fitz
 from openpyxl.styles import Alignment, Border, Font, Side
 from openpyxl.utils import get_column_letter as L
 from openpyxl.worksheet.pagebreak import Break
 from openpyxl.worksheet.page import PageMargins
-from engine import ConversionError, fitz_grid, numeric
+from engine import ConversionError, fitz_grid, fitz_chars, col, marker_end, norm, numeric
 
 COLS=33
 HEADERS={1:'STT',2:'T\u00ean d\u1ecbch v\u1ee5 kh\u00e1m b\u1ec7nh, ch\u1eefa b\u1ec7nh',3:'\u0110\u01a1n v\u1ecb',29:'\u0110\u01a1n Gi\u00e1',30:'Th\u00e0nh Ti\u1ec1n',31:'B\u1ea3o Hi\u1ec3m\nThanh To\u00e1n',32:'B\u1ec7nh Nh\u00e2n\nThanh To\u00e1n',33:'Ghi ch\u00fa'}
@@ -41,15 +41,64 @@ def raw_format(k,cell):
     return ('#,##0' if k>=28 else '0')+('.'+'0'*decimals if decimals else '')
 
 
-def line_items(page):
-    out=[]
-    for block in page.get_text('dict',flags=fitz.TEXTFLAGS_DICT & ~fitz.TEXT_PRESERVE_IMAGES)['blocks']:
-        for line in block.get('lines',[]):
-            text=normalize('NFC',''.join(s['text'] for s in line['spans']).strip())
-            if not text:continue
-            x,y,_,bottom=line['bbox']
-            out.append((x,y,bottom,text))
+def line_items(chars):
+    """Rebuild text runs from the same validated PDF glyph stream as the parser.
+
+    Font-dependent word/line segmentation must not change the source heading.
+    Keep paint order within each run, normalize Unicode after concatenating
+    combining marks, and split only on a new baseline or a spatial field gap.
+    """
+    out=[];buf=[];left=None;baseline=None;last_x=None;right=None;last_width=0
+    def flush():
+        if buf:
+            text=normalize('NFC',''.join(buf).strip())
+            if text:out.append((left,baseline,baseline,text))
+    for t,x0,x1,y in chars:
+        if not t:continue
+        is_mark=all(combining(ch) for ch in t)
+        if buf and not is_mark:
+            gap=max(5.0,2.0*max(last_width,1.0))
+            if abs(y-baseline)>1.5 or x0<last_x-1.0 or x0>right+gap:
+                flush();buf=[];left=None
+        if not buf:
+            if not t.strip():continue
+            left=x0;baseline=y;last_x=x0;right=x1;last_width=max(0,x1-x0)
+        buf.append(t)
+        if not is_mark:
+            last_x=x0;right=max(x0,x1)
+            if t.strip():last_width=max(0,x1-x0)
+    flush()
+    # Check glyph coverage before position sorting; only whitespace normalization
+    # and canonical Unicode composition are permitted for the reconstructed text.
+    def compact(s):return ''.join(normalize('NFC',s).split())
+    if compact(''.join(t for t,*_ in chars))!=compact(''.join(item[3] for item in out)):
+        raise ConversionError('Source header/footer glyph coverage mismatch.')
+    if any('\ufffd' in item[3] or '\x00' in item[3] for item in out):
+        raise ConversionError('Source header/footer contains undecodable text.')
     return sorted(out,key=lambda item:(item[1],item[0]))
+
+
+def header_chars(page,bounds,ys):
+    chars=fitz_chars(page)
+    # Anchor to the physical STT cell in the first grid band (not PDF text lines).
+    start=next((i for i,(t,x0,x1,y) in enumerate(chars)
+                if t=='S' and ys[0]-.05<=y<ys[1] and col(bounds,x0,x1)==0
+                and marker_end(chars,i,'STT') is not None),None)
+    if start is None:raise ConversionError('Cannot locate the source form table header.')
+    head=chars[:start]
+    source=norm(''.join(x[0] for x in head))
+    if not all(s in source for s in ('PHI\u1ebeU C\u00d4NG KHAI D\u1ecaCH V\u1ee4','KH\u00c1M, CH\u1eeeA B\u1ec6NH N\u1ed8I TR\u00da')):
+        raise ConversionError('Cannot preserve the source form heading.')
+    return head
+
+
+def footer_chars(page,bounds,ys):
+    chars=fitz_chars(page)
+    start=next((i for i,(t,x0,x1,y) in enumerate(chars)
+                if t=='G' and y>ys[-1] and abs(x0-bounds[0])<5
+                and marker_end(chars,i,'Ghi ch\u00fa:') is not None),None)
+    if start is None:raise ConversionError('Cannot preserve the source form footer.')
+    return chars[start:]
 
 
 def surroundings(report):
@@ -57,23 +106,19 @@ def surroundings(report):
         raise ConversionError('PDF changed before form export.')
     first={}
     for r in report.rows:first.setdefault(r.block,r.page)
-    last=report.rows[-1].page;heads={};foot=[];note_found=False
+    last=report.rows[-1].page;heads={};foot=[]
     with fitz.open(report.source) as doc:
         for block,pgno in first.items():
             page=doc[pgno-1];bounds,ys=fitz_grid(page)
-            head=[x for x in line_items(page) if x[1]<ys[0]-0.5]
-            if not any('PHI\u1ebeU C\u00d4NG KHAI D\u1ecaCH V\u1ee4' in x[3] for x in head):
-                raise ConversionError('Cannot preserve the source form heading.')
-            heads[block]=(bounds,head)
+            heads[block]=(bounds,line_items(header_chars(page,bounds,ys)))
         for pgno in range(last,len(doc)+1):
-            page=doc[pgno-1];items=line_items(page)
+            page=doc[pgno-1]
             if pgno==last:
-                _,ys=fitz_grid(page)
-                candidates=[x for x in items if x[1]>=ys[-1]-1 and x[3].startswith('Ghi ch\u00fa:')]
-                if not candidates:raise ConversionError('Cannot preserve the source form footer.')
-                start=min(x[1] for x in candidates);items=[x for x in items if x[1]>=start-0.5];note_found=True
+                bounds,ys=fitz_grid(page);chars=footer_chars(page,bounds,ys)
+            else:chars=fitz_chars(page)
+            items=line_items(chars)
             if items:foot.append(items)
-    if not note_found or sha256(report.source.read_bytes()).hexdigest()!=report.sha256:
+    if not foot or sha256(report.source.read_bytes()).hexdigest()!=report.sha256:
         raise ConversionError('Source form missing or changed during export.')
     return heads,foot
 

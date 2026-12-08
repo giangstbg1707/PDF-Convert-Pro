@@ -31,6 +31,22 @@ class ConverterTests(unittest.TestCase):
             self.assertEqual(w['Du_lieu']['G5'].value,.00019);self.assertEqual(w['Du_lieu']['G6'].value,0);self.assertIsNone(w['Du_lieu']['H6'].value)
             self.assertEqual(w['Doi_soat']['K5'].value,'Khớp');self.assertEqual(w['Doi_soat']['P6'].value,'Thiếu dữ liệu')
         finally:w.close()
+    def test_form_header_glyph_runs_unicode_and_field_gaps(self):
+        import unicodedata
+        from form_export import line_items
+        def glyphs(text,x,y,form):
+            out=[]
+            for c in unicodedata.normalize(form,text):
+                if unicodedata.combining(c):
+                    out.append((c,x-2,x-2,y-2))
+                else:
+                    out.append((c,x,x+4,y));x+=4
+            return out
+        title='PHI\u1ebeU C\u00d4NG KHAI D\u1ecaCH V\u1ee4'
+        note='Ghi ch\u00fa: D\u1eef li\u1ec7u gi\u1ea3 l\u1eadp'
+        for form in ('NFC','NFD'):
+            chars=glyphs(title,435,18,form)+glyphs('DEMO-001',17,18,form)+glyphs(note,17,42,form)
+            self.assertEqual([item[3] for item in line_items(chars)],['DEMO-001',title,note])
     def test_original_form_layout_and_value_parity(self):
         from form_export import raw_value,HEADERS,DAY_HEADING
         p,_=self.file(wrap=True);r=parse_pdf(p);target=self.root/'form.xlsx';write_book(r,target)
