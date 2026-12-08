@@ -7,7 +7,7 @@ import fitz
 from openpyxl import load_workbook
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from fixtures import make_pdf
-from engine import parse_pdf, ConversionError, audit, numeric
+from engine import parse_pdf, ConversionError, audit, numeric, marker_end
 from exporter import write_book,available_name
 from runner import run_batch
 
@@ -66,6 +66,15 @@ class ConverterTests(unittest.TestCase):
     def test_no_guess_on_blank_and_zero(self):
         p,_=self.file();r=parse_pdf(p);row=r.rows[1]
         self.assertEqual(row.quantities['01.01'],Decimal('0'));self.assertIsNone(row.quantities['02.01']);self.assertIsNone(row.money[2]);self.assertEqual(audit(row)[-1],'Thiếu dữ liệu')
+    def test_unicode_marker_source_indices(self):
+        import unicodedata
+        for form in ('NFC','NFD'):
+            for marker in ('Ghi chú','Ghi chú:'):
+                raw=unicodedata.normalize(form,marker)
+                for glyphs in (list(raw), [raw]):
+                    chars=[(ch,0,1,2) for ch in glyphs]+[('1',0,1,2)]
+                    self.assertEqual(marker_end(chars,0,marker),len(glyphs))
+        self.assertIsNone(marker_end([('G',0,1,2)],0,'Ghi chú'))
     def test_decimal_precision_limits(self):
         for bad in ('1,2','nan','0.0000000000000001','1234567890123456','1e3'):
             with self.subTest(bad=bad),self.assertRaises(ConversionError):numeric(bad)

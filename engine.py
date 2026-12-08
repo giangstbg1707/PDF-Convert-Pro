@@ -31,6 +31,19 @@ def norm(s):
     return re.sub(r'\s+', ' ', unicodedata.normalize('NFC', s)).strip()
 
 
+def marker_end(chars, start, marker):
+    """Match a source-stream marker using NFC without assuming glyph count.
+
+    Fonts can expose precomposed or decomposed Vietnamese characters.
+    Return the exclusive source-stream index, not a normalized string index.
+    """
+    for end in range(start+1, min(len(chars), start+len(marker)*3+4)+1):
+        raw=''.join(a[0] for a in chars[start:end])
+        if norm(raw)==marker:
+            return end
+    return None
+
+
 def numeric(s):
     if not s:
         return None
@@ -186,7 +199,7 @@ def page_stream(chars,b,ys,prior_dates,prior_group,prior_block,page_number,first
     footer=None
     for i in range(anchors[-1][0],len(chars)):
         t,x0,x1,y=chars[i]
-        if t=='G' and y>ys[-1] and abs(x0-b[0])<5 and ''.join(a[0] for a in chars[i:i+8])=='Ghi chú:':
+        if t=='G' and y>ys[-1] and abs(x0-b[0])<5 and marker_end(chars,i,'Ghi chú:') is not None:
             footer=i;break
     rows=[]; dates=dict(prior_dates);group=prior_group;block=prior_block; new_block=False
     for j,(i,kind,k) in enumerate(anchors):
@@ -197,10 +210,12 @@ def page_stream(chars,b,ys,prior_dates,prior_group,prior_block,page_number,first
             for label in ('Tên dịch vụ','Đơn vị','Số lượng','Đơn Giá','Thành Tiền','Bảo Hiểm','Bệnh Nhân','Ghi chú'):
                 require(label.casefold() in norm(header).casefold(), 'Thiếu nhãn cột bắt buộc: '+label)
             # On this form date labels are painted after the last column caption.
-            pos=next((z for z in range(len(segment)) if ''.join(a[0] for a in segment[z:z+7])=='Ghi chú'),None)
-            require(pos is not None,'Không xác định vùng nhãn ngày.')
+            ends=[marker_end(segment,z,'Ghi chú') for z,a in enumerate(segment)
+                  if a[0].startswith('G') and col(b,a[1],a[2])==32]
+            ends=[e for e in ends if e is not None]
+            require(len(ends)==1,'Không xác định duy nhất vùng nhãn ngày.')
             datechars=defaultdict(list)
-            for t,x0,x1,y in segment[pos+7:]:
+            for t,x0,x1,y in segment[ends[0]:]:
                 if not t.strip():continue
                 c=col(b,x0,x1);require(3<=c<28,'Nhãn ngày nằm ngoài vùng số lượng.')
                 datechars[c].append(t)
